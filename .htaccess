@@ -1,0 +1,24 @@
+# VoltKart ProFreeHost Security & Performance Rules
+Options -Indexes
+
+# Block direct HTTP access to sensitive config, SQL dumps, and docs
+<FilesMatch "^(database\.sql|config\.php|db\.php|composer\.(json|lock)|\.env)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+</IfModule>
+
+# Default entry point
+DirectoryIndex index.php index.html
