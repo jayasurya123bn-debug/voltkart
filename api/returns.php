@@ -42,6 +42,21 @@ if ($order['status'] !== 'Delivered') {
     json_response(['ok' => false, 'error' => 'Returns are available only after an order is delivered.'], 409);
 }
 
+if ($orderItemId > 0) {
+    $oiStmt = $pdo->prepare('SELECT id FROM order_items WHERE id = ? AND order_id = ? LIMIT 1');
+    $oiStmt->execute([$orderItemId, $orderId]);
+    if (!$oiStmt->fetchColumn()) {
+        json_response(['ok' => false, 'error' => 'Selected item does not belong to this order.'], 422);
+    }
+}
+
+$dupStmt = $pdo->prepare('SELECT return_number FROM returns WHERE order_id = ? AND user_id = ? AND COALESCE(order_item_id, 0) = ? AND status NOT IN ("Rejected", "Completed") LIMIT 1');
+$dupStmt->execute([$orderId, $uid, $orderItemId]);
+$existingRet = $dupStmt->fetchColumn();
+if ($existingRet) {
+    json_response(['ok' => false, 'error' => "A return request ($existingRet) is already active for this item."], 409);
+}
+
 $retNum = generate_order_number('RET');
 $ins = $pdo->prepare('INSERT INTO returns (return_number, order_id, order_item_id, user_id, request_type, reason, details, status) VALUES (?, ?, ?, ?, ?, ?, ?, "Requested")');
 $ins->execute([

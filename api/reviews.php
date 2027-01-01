@@ -36,15 +36,30 @@ $ver = $pdo->prepare('SELECT COUNT(*) FROM order_items oi JOIN orders o ON o.id 
 $ver->execute([(int)$user['id'], $productId]);
 $isVerified = ((int)$ver->fetchColumn() > 0) ? 1 : 0;
 
-$ins = $pdo->prepare('INSERT INTO reviews (product_id, user_id, rating, title, comment, is_verified) VALUES (?, ?, ?, ?, ?, ?)');
-$ins->execute([
-    $productId,
-    (int)$user['id'],
-    $rating,
-    mb_substr($title, 0, 120),
-    mb_substr($comment, 0, 1200),
-    $isVerified,
-]);
+$existingRev = $pdo->prepare('SELECT id FROM reviews WHERE product_id = ? AND user_id = ? LIMIT 1');
+$existingRev->execute([$productId, (int)$user['id']]);
+$revId = (int)($existingRev->fetchColumn() ?: 0);
+
+if ($revId > 0) {
+    $upd = $pdo->prepare('UPDATE reviews SET rating = ?, title = ?, comment = ?, is_verified = ? WHERE id = ?');
+    $upd->execute([
+        $rating,
+        mb_substr($title, 0, 120),
+        mb_substr($comment, 0, 1200),
+        $isVerified,
+        $revId,
+    ]);
+} else {
+    $ins = $pdo->prepare('INSERT INTO reviews (product_id, user_id, rating, title, comment, is_verified) VALUES (?, ?, ?, ?, ?, ?)');
+    $ins->execute([
+        $productId,
+        (int)$user['id'],
+        $rating,
+        mb_substr($title, 0, 120),
+        mb_substr($comment, 0, 1200),
+        $isVerified,
+    ]);
+}
 
 // Update aggregate rating on product
 $agg = $pdo->prepare('SELECT ROUND(AVG(rating), 2) AS avg_r, COUNT(*) AS cnt FROM reviews WHERE product_id = ?');

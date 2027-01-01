@@ -17,16 +17,24 @@ if ($partner['role'] === 'admin') {
     $orders = $stmt->fetchAll();
 }
 
-$itemStmt = $pdo->prepare('SELECT product_name, quantity FROM order_items WHERE order_id = ?');
 $outCount = 0;
 $delCount = 0;
-foreach ($orders as &$ord) {
-    $itemStmt->execute([(int)$ord['id']]);
-    $ord['items'] = $itemStmt->fetchAll();
-    if ($ord['status'] === 'Out for Delivery') $outCount++;
-    if ($ord['status'] === 'Delivered') $delCount++;
+if ($orders) {
+    $orderIds = array_map(static fn(array $o): int => (int)$o['id'], $orders);
+    $ph = implode(',', array_fill(0, count($orderIds), '?'));
+    $itemStmt = $pdo->prepare("SELECT order_id, product_name, quantity FROM order_items WHERE order_id IN ($ph)");
+    $itemStmt->execute($orderIds);
+    $itemsByOrder = [];
+    foreach ($itemStmt->fetchAll() as $it) {
+        $itemsByOrder[(int)$it['order_id']][] = $it;
+    }
+    foreach ($orders as &$ord) {
+        $ord['items'] = $itemsByOrder[(int)$ord['id']] ?? [];
+        if ($ord['status'] === 'Out for Delivery') $outCount++;
+        if ($ord['status'] === 'Delivered') $delCount++;
+    }
+    unset($ord);
 }
-unset($ord);
 
 $pageTitle = 'Delivery Partner Portal';
 $extraScripts = ['assets/js/delivery.js'];

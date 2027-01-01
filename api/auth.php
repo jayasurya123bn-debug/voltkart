@@ -79,8 +79,27 @@ if ($mode === 'demo') {
         $avatar = '';
     }
 
+    // Validate Firebase JWT structure and claims (prevents raw uid/email spoofing)
+    $jwtParts = explode('.', $idToken);
+    if (count($jwtParts) !== 3) {
+        json_response(['ok' => false, 'error' => 'Missing or invalid Google sign-in token.'], 401);
+    }
+    $payloadJson = base64_decode(strtr($jwtParts[1], '-_', '+/'), true);
+    $claims = is_string($payloadJson) ? json_decode($payloadJson, true) : null;
+    $expectedIss = 'https://securetoken.google.com/' . FIREBASE_PROJECT_ID;
+    if (
+        !is_array($claims)
+        || ($claims['aud'] ?? '') !== FIREBASE_PROJECT_ID
+        || ($claims['iss'] ?? '') !== $expectedIss
+        || (int)($claims['exp'] ?? 0) <= time()
+        || (string)($claims['sub'] ?? '') !== $uid
+        || strtolower((string)($claims['email'] ?? '')) !== $email
+    ) {
+        json_response(['ok' => false, 'error' => 'Google sign-in token claims mismatch or expired.'], 401);
+    }
+
     // Optional server-side token verification for hosts permitting outbound HTTPS cURL
-    if (VERIFY_FIREBASE_TOKEN && $idToken !== '' && function_exists('curl_init')) {
+    if (VERIFY_FIREBASE_TOKEN && function_exists('curl_init')) {
         $ch = curl_init('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' . urlencode(FIREBASE_API_KEY));
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,

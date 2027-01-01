@@ -19,22 +19,36 @@ $ordStmt = $pdo->prepare('SELECT o.*, dp.name AS partner_name, dp.phone AS partn
 $ordStmt->execute([$uid]);
 $orders = $ordStmt->fetchAll();
 
-// Hydrate items and status history
-$itemsStmt = $pdo->prepare('SELECT * FROM order_items WHERE order_id = ?');
-$histStmt = $pdo->prepare('SELECT status, note, created_at FROM order_status_history WHERE order_id = ? ORDER BY id ASC');
+// Hydrate items and status history in 2 batch queries
+if ($orders) {
+    $orderIds = array_map(static fn(array $o): int => (int)$o['id'], $orders);
+    $ph = implode(',', array_fill(0, count($orderIds), '?'));
 
-foreach ($orders as &$ord) {
-    $itemsStmt->execute([(int)$ord['id']]);
-    $ord['items'] = $itemsStmt->fetchAll();
-
-    $histStmt->execute([(int)$ord['id']]);
-    $ord['history'] = $histStmt->fetchAll();
-    $ord['history_map'] = [];
-    foreach ($ord['history'] as $h) {
-        $ord['history_map'][$h['status']] = $h['created_at'];
+    $itemsStmt = $pdo->prepare("SELECT * FROM order_items WHERE order_id IN ($ph)");
+    $itemsStmt->execute($orderIds);
+    $itemsByOrder = [];
+    foreach ($itemsStmt->fetchAll() as $it) {
+        $itemsByOrder[(int)$it['order_id']][] = $it;
     }
+
+    $histStmt = $pdo->prepare("SELECT order_id, status, note, created_at FROM order_status_history WHERE order_id IN ($ph) ORDER BY id ASC");
+    $histStmt->execute($orderIds);
+    $histByOrder = [];
+    foreach ($histStmt->fetchAll() as $h) {
+        $histByOrder[(int)$h['order_id']][] = $h;
+    }
+
+    foreach ($orders as &$ord) {
+        $oid = (int)$ord['id'];
+        $ord['items'] = $itemsByOrder[$oid] ?? [];
+        $ord['history'] = $histByOrder[$oid] ?? [];
+        $ord['history_map'] = [];
+        foreach ($ord['history'] as $h) {
+            $ord['history_map'][$h['status']] = $h['created_at'];
+        }
+    }
+    unset($ord);
 }
-unset($ord);
 
 // Fetch user's return requests
 $retStmt = $pdo->prepare('SELECT r.*, o.order_number, oi.product_name

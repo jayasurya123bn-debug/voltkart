@@ -48,16 +48,38 @@ if ($action === 'update_order') {
         $note = "Marked Out for Delivery. 4-digit OTP generated for student's My Orders page.";
     }
 
-    if ($generatedNewOtp) {
-        $upd = $pdo->prepare('UPDATE orders SET status = ?, delivery_partner_id = ?, delivery_otp = ?, otp_generated_at = NOW(), otp_attempts = 0 WHERE id = ?');
-        $upd->execute([$status, $partnerId, $otp, $orderId]);
-    } else {
-        $upd = $pdo->prepare('UPDATE orders SET status = ?, delivery_partner_id = ? WHERE id = ?');
-        $upd->execute([$status, $partnerId, $orderId]);
-    }
+    $shouldRestoreStock = ($status === 'Cancelled' && $ord['status'] !== 'Cancelled');
 
-    $pdo->prepare('INSERT INTO order_status_history (order_id, status, note, updated_by) VALUES (?, ?, ?, ?)')
-        ->execute([$orderId, $status, $note, (int)$admin['id']]);
+    $pdo->beginTransaction();
+    try {
+        if ($generatedNewOtp) {
+            $upd = $pdo->prepare('UPDATE orders SET status = ?, delivery_partner_id = ?, delivery_otp = ?, otp_generated_at = NOW(), otp_attempts = 0 WHERE id = ?');
+            $upd->execute([$status, $partnerId, $otp, $orderId]);
+        } else {
+            $upd = $pdo->prepare('UPDATE orders SET status = ?, delivery_partner_id = ? WHERE id = ?');
+            $upd->execute([$status, $partnerId, $orderId]);
+        }
+
+        if ($shouldRestoreStock) {
+            $oItems = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ?');
+            $oItems->execute([$orderId]);
+            $restock = $pdo->prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
+            foreach ($oItems->fetchAll() as $oi) {
+                $restock->execute([(int)$oi['quantity'], (int)$oi['product_id']]);
+            }
+            $note = 'Order cancelled by Admin. Item stock restored.';
+        }
+
+        $pdo->prepare('INSERT INTO order_status_history (order_id, status, note, updated_by) VALUES (?, ?, ?, ?)')
+            ->execute([$orderId, $status, $note, (int)$admin['id']]);
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        json_response(['ok' => false, 'error' => 'Failed to update order status.'], 500);
+    }
 
     json_response([
         'ok' => true,
