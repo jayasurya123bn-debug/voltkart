@@ -21,10 +21,10 @@ $inSubdir = preg_match('#/(admin|delivery)/#', $_SERVER['PHP_SELF'] ?? '');
   <meta name="description" content="<?= e($pageDesc) ?>">
   <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
   <meta name="base-url" content="<?= e(BASE_URL) ?>">
-  <meta name="theme-color" content="#070d19">
+  <meta name="theme-color" content="#059669">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Nunito+Sans:wght@400;500;600;700;800&family=Rubik:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= e(app_url('assets/css/style.css')) ?>">
 </head>
 <body class="<?= $inSubdir ? 'portal-body' : '' ?>" data-logged-in="<?= $user ? '1' : '0' ?>">
