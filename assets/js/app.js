@@ -222,4 +222,47 @@
       }
     });
   }
+
+  // --------------------------------------------------------------------------
+  // Glassic Scroll-Reveal, Sticky Header State & Smooth Back-to-Top
+  // --------------------------------------------------------------------------
+  const header = document.querySelector('.site-header');
+  const topBtn = document.createElement('button');
+  topBtn.type = 'button';
+  topBtn.className = 'vk-scroll-top';
+  topBtn.setAttribute('aria-label', 'Back to top');
+  topBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>';
+  document.body.appendChild(topBtn);
+
+  topBtn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  const onScroll = () => {
+    const y = window.scrollY || window.pageYOffset;
+    if (header) header.classList.toggle('scrolled', y > 24);
+    topBtn.classList.toggle('show', y > 360);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  const revealTargets = document.querySelectorAll(
+    '.trust-item, .cat-card, .product-card, .kpi-card, .order-card, .section-head, .glass-card:not(.hero-frame)'
+  );
+  if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const io = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('vk-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+
+    revealTargets.forEach((el, idx) => {
+      el.classList.add('vk-reveal');
+      el.style.setProperty('--vk-delay', `${(idx % 4) * 55}ms`);
+      io.observe(el);
+    });
+  }
 })();
